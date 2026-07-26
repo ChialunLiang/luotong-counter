@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#17120d">
-<title>骆统 · 勤政 Counter</title>
+<title>骆统 · 勤政</title>
 <style>
 :root{--bg:#f3ead8;--ink:#241d16;--gold:#b48a3c;--red:#9b2f25;--card:#fffaf0}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -27,35 +27,49 @@ header{text-align:center;color:#fff;margin-bottom:25px} h1{margin:0;font-size:30
 .alert{width:min(430px,100%);background:#fff8e8;border:3px solid var(--gold);border-radius:25px;padding:30px;text-align:center;box-shadow:0 20px 80px #0008}
 .alert .big{font-size:55px;font-weight:900;color:var(--red)}.alert h2{font-size:28px;margin:4px 0}.alert p{font-size:19px;line-height:1.5}
 .alert button{width:100%;padding:16px;border:0;border-radius:13px;background:var(--red);color:#fff;font-size:18px;font-weight:800}
+
+.toast{
+ position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 24px);
+ transform:translate(-50%,-18px);z-index:20;min-width:230px;max-width:88vw;
+ padding:15px 20px;border-radius:18px;background:#fff8e8;
+ border:2px solid var(--gold);box-shadow:0 12px 40px #0006;
+ text-align:center;opacity:0;pointer-events:none;
+ transition:opacity .18s ease,transform .18s ease
+}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.toast-title{font-size:25px;font-weight:900;color:var(--red)}
+.toast-detail{font-size:17px;font-weight:750;margin-top:3px}
+.count.flash{animation:countFlash .75s ease}
+@keyframes countFlash{
+ 0%,100%{transform:scale(1);color:var(--ink)}
+ 35%{transform:scale(1.12);color:var(--gold)}
+}
+
 @keyframes fade{from{opacity:0}to{opacity:1}}
 small.note{display:block;text-align:center;color:#766b5d;margin-top:17px;line-height:1.45}
 </style>
 </head>
 <body>
 <main class="app">
-<header><h1>骆统 · 勤政</h1><p>Tabletop counter</p></header>
+<header><h1>骆统 · 勤政</h1><p>勤政计数器</p></header>
 <section class="panel">
-<div class="label">Cards used</div>
+<div class="label">已使用牌数</div>
 <div class="count" id="count">0</div>
-<button class="add" id="add">+ 1 CARD</button>
+<button class="add" id="add">使用一张牌 +1</button>
 <div class="next">
- <div class="mile"><span>Next ×3</span><b id="n3">3</b><span id="a3">3 away</span></div>
- <div class="mile"><span>Next ×5</span><b id="n5">5</b><span id="a5">5 away</span></div>
- <div class="mile"><span>Next ×8</span><b id="n8">8</b><span id="a8">8 away</span></div>
+ <div class="mile"><span>下次 ×3</span><b id="n3">3</b><span id="a3">3 away</span></div>
+ <div class="mile"><span>下次 ×5</span><b id="n5">5</b><span id="a5">5 away</span></div>
+ <div class="mile"><span>下次 ×8</span><b id="n8">8</b><span id="a8">8 away</span></div>
 </div>
-<div class="actions"><button id="undo">↶ Undo</button><button id="reset">Reset game</button></div>
-<div class="status" id="status">Tap once whenever a card is used.</div>
-<small class="note">The count is saved on this device automatically.</small>
+<div class="actions"><button id="undo">↶ 撤销</button><button id="reset">重置</button></div>
+<div class="status" id="status">每使用或打出一张牌，点击一次。</div>
+<small class="note">计数会自动保存在此设备上。</small>
 </section>
 </main>
 
-<div class="overlay" id="overlay">
- <div class="alert">
-   <div class="big" id="draw">DRAW 1</div>
-   <h2>勤政 triggered!</h2>
-   <p id="why"></p>
-   <button id="dismiss">Continue</button>
- </div>
+<div class="toast" id="toast">
+  <div class="toast-title" id="toastTitle">勤政</div>
+  <div class="toast-detail" id="toastDetail"></div>
 </div>
 
 <script>
@@ -67,7 +81,7 @@ function render(){
  [3,5,8].forEach(n=>{
    const next=nextMultiple(n), away=next-count;
    $("n"+n).textContent=next;
-   $("a"+n).textContent=away+" away";
+   $("a"+n).textContent=away+" 张";
  });
  localStorage.setItem("luotong-count",count);
 }
@@ -83,22 +97,26 @@ function beep(times){
  }catch(e){}
 }
 function trigger(hits){
- $("draw").textContent="DRAW "+hits.length;
- $("why").innerHTML=hits.map(n=>"×"+n+" milestone reached").join("<br>");
- $("overlay").classList.add("show");
- $("status").textContent="Triggered at "+count+": "+hits.map(n=>"×"+n).join(" + ");
- if(navigator.vibrate) navigator.vibrate(hits.length>1?[180,80,180]:180);
- beep(hits.length);
+ const draws=hits.length;
+ $("toastTitle").textContent="勤政 · 摸"+draws+"张";
+ $("toastDetail").textContent=hits.map(n=>"×"+n).join(" + ")+" 触发";
+ $("toast").classList.add("show");
+ $("count").classList.remove("flash");
+ void $("count").offsetWidth;
+ $("count").classList.add("flash");
+ $("status").textContent="勤政："+hits.map(n=>"×"+n).join(" + ")+"，摸"+draws+"张";
+ clearTimeout(window.toastTimer);
+ window.toastTimer=setTimeout(()=>$("toast").classList.remove("show"),1600);
+ if(navigator.vibrate) navigator.vibrate(draws>1?[180,80,180]:180);
+ beep(draws);
 }
 $("add").onclick=()=>{
  count++; render();
  const hits=[3,5,8].filter(n=>count%n===0);
- if(hits.length) trigger(hits); else $("status").textContent="No trigger at "+count+".";
+ if(hits.length) trigger(hits); else $("status").textContent="";
 };
-$("undo").onclick=()=>{if(count>0)count--;render();$("status").textContent="Last tap undone.";};
-$("reset").onclick=()=>{if(confirm("Reset the card count to 0?")){count=0;render();$("status").textContent="New game started.";}}
-$("dismiss").onclick=()=>$("overlay").classList.remove("show");
-$("overlay").onclick=e=>{if(e.target===$("overlay"))$("overlay").classList.remove("show")}
+$("undo").onclick=()=>{if(count>0)count--;render();$("status").textContent="已撤销上一次计数。";};
+$("reset").onclick=()=>{if(confirm("确定将计数重置为 0 吗？")){count=0;render();$("status").textContent="计数已重置。";}}
 render();
 </script>
 </body>
